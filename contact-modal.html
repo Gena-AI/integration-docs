@@ -256,9 +256,9 @@
             <thead><tr><th>Loại kênh</th><th>Điều kiện nhận diện (lowercase)</th><th>Điều kiện hợp lệ cho phép gửi</th><th>Nhãn khi bị Disable</th></tr></thead>
             <tbody>
               <tr><td><strong>Email</strong></td><td><code>channel_type</code> / <code>name</code> chứa <code>"email"</code> / <code>"mail"</code></td><td>Contact phải có <code>email</code></td><td><code>(Thiếu Email)</code></td></tr>
-              <tr><td><strong>Zalo OA</strong></td><td><code>name</code> khớp <code>/\boa\b/</code>, hoặc chứa <code>"oa"</code> / <code>"zalo"</code> ngoài nhóm Cá Nhân</td><td>Bắt buộc đã có <code>source_id</code></td><td><code>(Khách chưa nhắn OA)</code></td></tr>
+              <tr><td><strong>Zalo OA</strong></td><td><code>channel_type</code> là <code>"Channel::Api"</code> (hoặc <code>"zalo"</code>) <strong>và</strong> <code>name</code> khớp <code>/\boa\b/</code> / chứa <code>"oa"</code></td><td>Bắt buộc đã có <code>source_id</code></td><td><code>(Khách chưa nhắn OA)</code></td></tr>
               <tr><td><strong>Facebook Fanpage</strong></td><td><code>channel_type</code> / <code>name</code> chứa <code>"facebook"</code> / <code>"fb "</code></td><td>Bắt buộc đã có <code>source_id</code></td><td><code>(Khách chưa nhắn Page)</code></td></tr>
-              <tr><td><strong>Zalo Cá Nhân</strong></td><td>Chứa <code>"zalo"</code> và <strong>không</strong> chứa <code>"oa"</code></td><td>Có <code>phone_number</code> hoặc <code>source_id</code></td><td><code>(Thiếu SĐT)</code></td></tr>
+              <tr><td><strong>Zalo Cá Nhân</strong></td><td><code>channel_type</code> là <code>"Channel::Api"</code> (hoặc chứa <code>"zalo"</code>) <strong>và không</strong> chứa <code>"oa"</code> <em>(trừ Email/FB/SMS/Workchat)</em></td><td>Có <code>phone_number</code> hoặc <code>source_id</code></td><td><code>(Thiếu SĐT)</code></td></tr>
               <tr><td><strong>SMS / Phone</strong></td><td><code>channel_type</code> chứa <code>"sms"</code> hoặc <code>"phone"</code></td><td>Có <code>phone_number</code> hoặc <code>source_id</code></td><td><code>(Thiếu SĐT)</code></td></tr>
             </tbody>
           </table>
