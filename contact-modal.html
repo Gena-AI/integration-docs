@@ -50,12 +50,13 @@
       <ul class="toc-list">
         <li><a class="toc-link is-active" href="#sec-gateway">1. Kiến trúc &amp; Headers</a></li>
         <li><a class="toc-link" href="#sec-inputs">2. Đầu vào &amp; Luồng mở Modal</a></li>
+        <li><a class="toc-link is-sub" href="#sec-drawer-flow">2.3 Quy trình từ Drawer Contact</a></li>
         <li><a class="toc-link" href="#sec-apis">3. Danh sách API Contract</a></li>
         <li><a class="toc-link is-sub" href="#sec-zalo-lookup">3.3 Tra cứu SĐT Zalo</a></li>
         <li><a class="toc-link is-sub" href="#sec-create-conv">3.7 Tạo Hội thoại &amp; Gửi tin</a></li>
         <li><a class="toc-link is-sub" href="#sec-params">3.9 Chi tiết Tham số</a></li>
         <li><a class="toc-link" href="#sec-rules">4. Quy tắc Nghiệp vụ &amp; UI</a></li>
-        <li><a class="toc-link is-sub" href="#sec-channel-matrix">4.1 Phân loại 5 nhóm kênh</a></li>
+        <li><a class="toc-link is-sub" href="#sec-channel-matrix">4.1 Phân loại 4 nhóm kênh</a></li>
         <li><a class="toc-link is-sub" href="#sec-auto-resolve">4.3 Tự phân giải source_id</a></li>
         <li><a class="toc-link" href="#sec-checklist">5. Checklist Triển khai</a></li>
       </ul>
@@ -137,7 +138,7 @@
             <rect x="316" y="24" width="248" height="126" rx="10" fill="var(--color-surface)" stroke="#2563eb" stroke-width="1.5"/>
             <text x="440" y="50" text-anchor="middle" fill="#2563eb" font-size="12" font-weight="700">BƯỚC 2: CHỌN KÊNH &amp; SOURCE_ID</text>
             <text x="440" y="74" text-anchor="middle" fill="var(--color-text-muted)" font-size="11">Lấy contactable_inboxes + Zalo Cá Nhân</text>
-            <text x="440" y="96" text-anchor="middle" fill="var(--color-text-muted)" font-size="11">Kiểm tra điều kiện 5 nhóm kênh</text>
+            <text x="440" y="96" text-anchor="middle" fill="var(--color-text-muted)" font-size="11">Kiểm tra điều kiện 4 nhóm kênh</text>
             <text x="440" y="118" text-anchor="middle" fill="var(--color-text-muted)" font-size="11">Disable kênh thiếu Email/SĐT/source_id</text>
             <text x="440" y="138" text-anchor="middle" fill="var(--color-text-subtle)" font-size="10">Auto-lookup ngầm lấy user:{uid}</text>
 
@@ -151,6 +152,51 @@
             <text x="736" y="138" text-anchor="middle" fill="#94a3b8" font-size="10">Emit { conversation.id, accountId }</text>
           </svg>
         </div>
+
+        <h3 id="sec-drawer-flow">2.3 Quy trình chi tiết từ Drawer Chi tiết Contact &rarr; Hiện Modal &rarr; Gửi tin</h3>
+        <ol>
+          <li><strong>Bước 1 — Kích hoạt từ Drawer Chi tiết Contact:</strong>
+            <ul>
+              <li>Bấm <strong>Gửi Email</strong>: Mở thẳng Modal với <code>initialContact</code> và <code>preferChannel = "email"</code> (kèm <code>preferSubject</code> nếu có).</li>
+              <li>Bấm <strong>Nhắn tin</strong>: Gọi <code>GET /contacts/{contactId}/conversations</code> kiểm tra hội thoại non-Email sẵn có (ưu tiên OTT/Direct Push &gt; Web Widget, mới nhất trước). Nếu đã có phòng chat phù hợp thì điều hướng mở luôn; nếu chưa có thì mở Modal với <code>initialContact</code>.</li>
+            </ul>
+          </li>
+          <li><strong>Bước 2 — Khởi tạo dữ liệu ngay khi Modal mở:</strong>
+            <ul>
+              <li>Điền sẵn người nhận <code>selectedContact = initialContact</code> (bỏ qua bước Search danh bạ).</li>
+              <li>Gọi song song <code>GET /inboxes</code> (lấy danh sách kênh của Workspace), <code>GET /contacts/{contactId}/contactable_inboxes</code> (lấy các kênh khách đã từng nhắn kèm <code>source_id</code>) và <code>GET /canned_responses</code> (nếu dùng tin nhắn mẫu).</li>
+              <li>Phân loại toàn bộ kênh theo quy tắc mục <strong>4.1</strong> (<code>Channel::Api</code> &rarr; Zalo OA nếu tên chứa <code>oa</code> hoặc Zalo Cá Nhân nếu không chứa <code>oa</code>).</li>
+            </ul>
+          </li>
+          <li><strong>Bước 3 — Tự chọn kênh mặc định &amp; phân giải <code>source_id</code>:</strong>
+            <ul>
+              <li>Nếu <code>preferChannel === "email"</code> hoặc contact chỉ có Email &rarr; chọn kênh <strong>Email</strong> đầu tiên (hiển thị ô Tiêu đề, CC/BCC).</li>
+              <li>Ngược lại (có SĐT) &rarr; ưu tiên <strong>Zalo Cá Nhân</strong> đã có sẵn <code>source_id</code> &gt; Zalo Cá Nhân đầu tiên &gt; kênh khả dụng đầu tiên.</li>
+              <li>Nếu kênh đang chọn là <strong>Zalo Cá Nhân</strong> chưa có <code>source_id</code> nhưng contact có <code>phone_number</code> &rarr; chạy ngầm <code>GET /zalo_channels/contacts/lookup?phone=...</code> để lấy <code>uid</code> (<code>source_id = "user:{uid}"</code>) và trạng thái <code>isFriend</code>.</li>
+            </ul>
+          </li>
+          <li><strong>Bước 4 — Soạn nội dung &amp; kiểm tra ràng buộc (Validation):</strong>
+            <ul>
+              <li>Nhập nội dung chữ và/hoặc đính kèm nhiều tệp (<code>files[]</code>), có thể chèn nhanh tin nhắn mẫu (<code>/</code>).</li>
+              <li>Nếu là kênh <strong>Zalo Cá Nhân</strong> và <code>isFriend === false</code> &rarr; hiển thị thanh tùy chọn gửi lời mời kết bạn (tối đa 150 ký tự).</li>
+              <li>Kiểm tra điều kiện gửi theo mục <strong>4.1</strong> (Email cần <code>email</code>; Zalo OA/FB cần <code>source_id</code>; Zalo Cá Nhân cần <code>phone_number</code> hoặc <code>source_id</code>). Nếu thiếu thì hiển thị banner cảnh báo vàng và khóa nút Gửi.</li>
+            </ul>
+          </li>
+          <li><strong>Bước 5 — Thực thi Gửi (Submit / <code>Cmd|Ctrl + Enter</code>):</strong>
+            <ul>
+              <li>Nếu là Zalo Cá Nhân chưa có <code>source_id</code> &rarr; <code>await</code> tra cứu <code>lookup</code> lấy <code>user:{uid}</code> trước khi tạo hội thoại.</li>
+              <li>Nếu người nhận chưa có <code>contact.id</code> trên xINBOX &rarr; gọi <code>POST /contacts</code> tạo mới trước (chuẩn hóa SĐT E.164 <code>+84...</code>).</li>
+              <li>Gọi <code>POST /conversations</code> (dùng <code>application/json</code> nếu chỉ có text, hoặc <code>multipart/form-data</code> nếu có <code>files[]</code>; kênh Email gửi kèm <code>mail_subject</code>, <code>message.subject</code>, <code>cc_emails</code>, <code>bcc_emails</code>).</li>
+              <li>Nếu bật tùy chọn kết bạn Zalo &rarr; gọi API gửi lời mời kết bạn (lỗi kết bạn không làm fail luồng tạo hội thoại chính).</li>
+            </ul>
+          </li>
+          <li><strong>Bước 6 — Hậu xử lý sau khi Gửi thành công:</strong>
+            <ul>
+              <li>Đóng Modal, dọn state và cache lookup của phiên.</li>
+              <li>Phát sự kiện trả về <code>{ conversation.id, accountId }</code> để màn hình cha (CRM / WorkDone / xINBOX) điều hướng mở đúng phòng chat vừa tạo.</li>
+            </ul>
+          </li>
+        </ol>
       </section>
 
       <section id="sec-apis" class="doc-section" data-searchable>
@@ -237,9 +283,9 @@
           <table>
             <thead><tr><th>Tham số</th><th>Bắt buộc</th><th>Dùng để làm gì &amp; Cơ chế xử lý Backend</th></tr></thead>
             <tbody>
-              <tr><td><code>inbox_id</code></td><td><span class="badge badge-required">Có</span></td><td>Xác định kênh gửi đi (Email nào, số Zalo Cá Nhân nào, OA hay SMS).</td></tr>
+              <tr><td><code>inbox_id</code></td><td><span class="badge badge-required">Có</span></td><td>Xác định kênh gửi đi (Email nào, số Zalo Cá Nhân nào, OA hay Fanpage).</td></tr>
               <tr><td><code>contact_id</code></td><td><span class="badge badge-required">Có</span></td><td>Xác định hồ sơ khách hàng nhận tin để gắn lịch sử hội thoại.</td></tr>
-              <tr><td><code>source_id</code></td><td>Tùy kênh</td><td>• <strong>Zalo Cá Nhân:</strong> Nên truyền <code>"user:{uid}"</code> (bỏ trống sẽ sinh UUID ngẫu nhiên không gửi đúng nick Zalo).<br />• <strong>Zalo OA / Facebook Fanpage:</strong> Bắt buộc lấy từ <code>contactable_inboxes</code>.<br />• <strong>Email / SMS / WhatsApp:</strong> Không bắt buộc — backend tự lấy <code>email</code> / <code>phone_number</code>.</td></tr>
+              <tr><td><code>source_id</code></td><td>Tùy kênh</td><td>• <strong>Zalo Cá Nhân:</strong> Nên truyền <code>"user:{uid}"</code> (bỏ trống sẽ sinh UUID ngẫu nhiên không gửi đúng nick Zalo).<br />• <strong>Zalo OA / Facebook Fanpage:</strong> Bắt buộc lấy từ <code>contactable_inboxes</code>.<br />• <strong>Email:</strong> Không bắt buộc — backend tự lấy <code>email</code>.</td></tr>
               <tr><td><code>message.content</code> / <code>files[]</code></td><td>Có (1 trong 2)</td><td>Nội dung văn bản tin nhắn/email hoặc danh sách tệp nhị phân đính kèm.</td></tr>
               <tr><td><code>mail_subject</code>, <code>message.subject</code>, <code>cc_emails</code>, <code>bcc_emails</code></td><td>Chỉ Email</td><td>Tiêu đề cấp hội thoại (hiện danh sách luồng thư + <code>Re:</code>), tiêu đề email đầu tiên qua SMTP, và danh sách CC/BCC ngăn cách bởi dấu phẩy.</td></tr>
             </tbody>
@@ -256,10 +302,9 @@
             <thead><tr><th>Loại kênh</th><th>Điều kiện nhận diện (lowercase)</th><th>Điều kiện hợp lệ cho phép gửi</th><th>Nhãn khi bị Disable</th></tr></thead>
             <tbody>
               <tr><td><strong>Email</strong></td><td><code>channel_type</code> / <code>name</code> chứa <code>"email"</code> / <code>"mail"</code></td><td>Contact phải có <code>email</code></td><td><code>(Thiếu Email)</code></td></tr>
-              <tr><td><strong>Zalo OA</strong></td><td><code>name</code> khớp <code>/\boa\b/</code>, hoặc chứa <code>"oa"</code> / <code>"zalo"</code> ngoài nhóm Cá Nhân</td><td>Bắt buộc đã có <code>source_id</code></td><td><code>(Khách chưa nhắn OA)</code></td></tr>
+              <tr><td><strong>Zalo OA</strong></td><td><code>channel_type</code> là <code>"Channel::Api"</code> (hoặc <code>"zalo"</code>) <strong>và</strong> <code>name</code> khớp <code>/\boa\b/</code> / chứa <code>"oa"</code></td><td>Bắt buộc đã có <code>source_id</code></td><td><code>(Khách chưa nhắn OA)</code></td></tr>
               <tr><td><strong>Facebook Fanpage</strong></td><td><code>channel_type</code> / <code>name</code> chứa <code>"facebook"</code> / <code>"fb "</code></td><td>Bắt buộc đã có <code>source_id</code></td><td><code>(Khách chưa nhắn Page)</code></td></tr>
-              <tr><td><strong>Zalo Cá Nhân</strong></td><td>Chứa <code>"zalo"</code> và <strong>không</strong> chứa <code>"oa"</code></td><td>Có <code>phone_number</code> hoặc <code>source_id</code></td><td><code>(Thiếu SĐT)</code></td></tr>
-              <tr><td><strong>SMS / Phone</strong></td><td><code>channel_type</code> chứa <code>"sms"</code> hoặc <code>"phone"</code></td><td>Có <code>phone_number</code> hoặc <code>source_id</code></td><td><code>(Thiếu SĐT)</code></td></tr>
+              <tr><td><strong>Zalo Cá Nhân</strong></td><td><code>channel_type</code> là <code>"Channel::Api"</code> (hoặc chứa <code>"zalo"</code>) <strong>và không</strong> chứa <code>"oa"</code> <em>(trừ Email/FB/Workchat)</em></td><td>Có <code>phone_number</code> hoặc <code>source_id</code></td><td><code>(Thiếu SĐT)</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -286,7 +331,7 @@
         <ol>
           <li>Cấu hình Base URL cổng xINBOX + đính kèm 1 header xác thực (<code>api_access_token</code> hoặc <code>api_key</code>) + <code>Language</code>.</li>
           <li>Quản lý độc lập các state Modal: <code>selectedContact</code>, <code>allInboxes</code>, <code>contactableInboxes</code>, <code>selectedInboxId</code>, <code>selectedSourceId</code>, Email fields, Zalo Lookup &amp; Friend state, <code>messageContent</code>, <code>attachedFiles</code>, <code>cannedResponses</code>.</li>
-          <li>Áp dụng đúng Validation Matrix cho 5 nhóm kênh tránh gọi API lỗi do chính sách nền tảng.</li>
+          <li>Áp dụng đúng Validation Matrix cho 4 nhóm kênh tránh gọi API lỗi do chính sách nền tảng.</li>
           <li>Hủy request lookup cũ (<code>AbortController</code>) khi user đổi SĐT nhanh và dọn cache/dropdown khi đóng Modal.</li>
         </ol>
       </section>
