@@ -192,7 +192,7 @@
 
         <div class="endpoint-card">
           <div class="endpoint-head"><div class="endpoint-route"><span class="badge badge-get">GET</span><span class="endpoint-path">/api/v1/accounts/{accountId}/canned_responses</span></div></div>
-          <p><strong>3.5 Tin nhắn mẫu:</strong> Trả <code>{ id, short_code, content }</code>. Lọc client-side không phân biệt hoa/thường; khi chọn thì nối thêm <code>\n</code> nếu ô soạn đang có chữ.</p>
+          <p><strong>3.5 Tin nhắn mẫu:</strong> Trả mảng <code>{ id, short_code, content, canned_response_group_id, canned_response_group_name, created_by_id, created_by_name }</code>; token Nhân viên chỉ nhận mẫu <strong>Mặc định</strong> + mẫu của nhóm mình (xem Admin Integration mục 3.5). Lọc client-side không phân biệt hoa/thường; khi chọn thì nối thêm <code>\n</code> nếu ô soạn đang có chữ.</p>
         </div>
 
         <div class="endpoint-card">

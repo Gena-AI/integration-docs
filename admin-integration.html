@@ -55,7 +55,7 @@
         <li><a class="toc-link is-sub" href="#sec-internal-api">3.1.4 DB &amp; API Mapping Nội bộ</a></li>
         <li><a class="toc-link is-sub" href="#sec-group-b">3.2 Nhóm B: Agents</a></li>
         <li><a class="toc-link is-sub" href="#sec-group-c">3.3 Nhóm C: Inboxes &amp; OAuth</a></li>
-        <li><a class="toc-link is-sub" href="#sec-group-d">3.4 Nhóm D: Labels &amp; Categories</a></li>
+        <li><a class="toc-link is-sub" href="#sec-group-d">3.4 Nhóm D: Labels &amp; Label Groups</a></li>
         <li><a class="toc-link is-sub" href="#sec-group-ef">3.5–3.6 Canned &amp; Custom Fields</a></li>
         <li><a class="toc-link is-sub" href="#sec-param-guide">3.7 Giải thích Tham số</a></li>
         <li><a class="toc-link" href="#sec-rules">4. Quy tắc, Polling &amp; Lỗi</a></li>
@@ -338,23 +338,159 @@
         </div>
 
         <div id="sec-group-d" data-searchable data-filter-item="api-groups" data-filter-cat="gd">
-          <h3>3.4 Nhóm D — Quản lý Nhãn Hội thoại (Labels) &amp; Nhóm Danh mục Nhãn</h3>
+          <h3>3.4 Nhóm D — Quản lý Nhãn Hội thoại (Labels) &amp; Nhóm nhãn (Label Groups)</h3>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Nghiệp vụ</th><th>Method &amp; Endpoint</th><th>Body (JSON) / Quy tắc</th></tr></thead>
               <tbody>
-                <tr><td>CRUD Nhãn</td><td><span class="badge badge-get">GET</span> <span class="badge badge-post">POST</span> <span class="badge badge-patch">PATCH</span> <span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/labels/{labelId?}</code></td><td><code>{ title, description, color, show_on_sidebar, label_category_ids }</code></td></tr>
-                <tr><td>Sắp xếp thứ tự Nhãn</td><td><span class="badge badge-post">POST</span> <code>/api/v1/accounts/{accountId}/labels/reorder</code></td><td><code>{ "positions_hash": { "12": 0, "15": 1, "9": 2 } }</code></td></tr>
-                <tr><td>CRUD Nhóm Nhãn</td><td><span class="badge badge-get">GET</span> <span class="badge badge-post">POST</span> <span class="badge badge-patch">PATCH</span> <span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/label_categories/{categoryId?}</code></td><td><code>{ "label_category": { "name": "CSKH", "color": "#10B981" } }</code>. Cấm xóa nhóm <code>"Chung"</code>; xóa nhóm khác backend chuyển nhãn về <code>"Chung"</code>.</td></tr>
-                <tr><td>Gán / Gỡ hàng loạt</td><td><span class="badge badge-post">POST</span> <code>/api/v1/accounts/{accountId}/label_categories/bulk_assign|unassign</code></td><td><code>{ "label_category_id": 4, "label_ids": [10, 11, 12] }</code></td></tr>
+                <tr><td>CRUD Nhãn</td><td><span class="badge badge-get">GET</span> <span class="badge badge-post">POST</span> <span class="badge badge-patch">PATCH</span> <span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/labels/{labelId?}</code></td><td><code>{ "title": "vip", "description": "...", "color": "#8B5CF6", "show_on_sidebar": true, "label_group_id": 2 }</code>. <code>label_group_id</code> tùy chọn; bỏ trống / <code>null</code> = nhóm <strong>Mặc định</strong>.</td></tr>
+                <tr><td>Sắp xếp thứ tự Nhãn</td><td><span class="badge badge-post">POST</span> <code>/api/v1/accounts/{accountId}/labels/reorder</code></td><td><code>{ "positions_hash": { "12": 0, "15": 1, "9": 2 } }</code>. Chỉ Administrator (hoặc vai trò tùy chỉnh có <code>label_manage</code>).</td></tr>
               </tbody>
             </table>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">JSON — GET labels</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre><code>{
+  "payload": [
+    {
+      "id": 12,
+      "title": "vip",
+      "description": "Khách quan trọng, doanh thu cao",
+      "color": "#8B5CF6",
+      "show_on_sidebar": true,
+      "position": 2,
+      "label_group_id": 2,
+      "label_group_name": "Khách VIP"
+    },
+    {
+      "id": 9,
+      "title": "lienhe",
+      "description": "Liên hệ thông tin",
+      "color": "#9548AB",
+      "show_on_sidebar": true,
+      "position": 1,
+      "label_group_id": null,
+      "label_group_name": null
+    }
+  ]
+}</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Trường mới</th><th>Ý nghĩa</th></tr></thead>
+              <tbody>
+                <tr><td><code>label_group_id</code></td><td>ID nhóm nhãn chứa nhãn này; <code>null</code> = nhóm <strong>Mặc định</strong>. Nhận cả khi tạo (<code>POST</code>) và cập nhật (<code>PATCH</code>).</td></tr>
+                <tr><td><code>label_group_name</code></td><td>Tên nhóm nhãn (<code>null</code> khi thuộc Mặc định). Chỉ đọc.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>Kết quả <code>GET</code> theo người gọi:</strong> token <strong>Administrator</strong> (hoặc vai trò có <code>label_manage</code>) → toàn bộ nhãn; token <strong>Nhân viên</strong> → nhãn <strong>Mặc định</strong> + nhãn của các nhóm mình là thành viên. Nhãn của nhóm khác bị ẩn hoàn toàn: không có trong danh sách, <code>GET /labels/{labelId}</code> trả <code>404</code>.</li>
+            <li><strong>Phân quyền ghi:</strong> nhân viên tạo / sửa / xóa nhãn <strong>trong nhóm của mình</strong>; nhãn <strong>Mặc định</strong> và sắp xếp thứ tự chỉ Administrator. Nhân viên thuộc đúng 1 nhóm mà không gửi <code>label_group_id</code> → nhãn tự vào nhóm đó. Bị từ chối → HTTP <code>401</code>.</li>
+            <li><strong>Quy tắc <code>title</code>:</strong> duy nhất trong cả workspace (khác mẫu phản hồi). Trùng → HTTP <code>422</code> <code>{ "message": "...", "attributes": ["title"] }</code>.</li>
+            <li><strong>Gắn nhãn cho hội thoại / liên hệ</strong> (<code>POST .../conversations/{id}/labels</code>, <code>POST .../contacts/{id}/labels</code> với <code>{ "labels": ["vip"] }</code>): danh sách gửi lên <strong>thay toàn bộ</strong> nhãn hiện có, nhưng nhãn ẩn với người gọi được tự giữ lại; tên nhãn ẩn gửi lên bị bỏ qua; response chỉ trả nhãn người gọi thấy được.</li>
+            <li><strong>Nhãn ẩn còn bị bỏ qua ở:</strong> lọc liên hệ theo <code>labels</code>, báo cáo theo nhãn, số chưa đọc và tin hoạt động trong hội thoại.</li>
+          </ul>
+
+          <h4>Nhóm nhãn (Label Groups)</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nghiệp vụ</th><th>Method &amp; Endpoint</th><th>Body (JSON) / Quy tắc</th></tr></thead>
+              <tbody>
+                <tr><td>Danh sách nhóm nhãn</td><td><span class="badge badge-get">GET</span> <code>/api/v1/accounts/{accountId}/label_groups</code></td><td>Administrator (hoặc <code>label_manage</code>) → tất cả nhóm; Nhân viên → chỉ nhóm của mình. Trả về mảng <code>{ id, name, position, labels_count, members: [{ id, name, avatar_url }] }</code>.</td></tr>
+                <tr><td>Tạo nhóm nhãn</td><td><span class="badge badge-post">POST</span> <code>/api/v1/accounts/{accountId}/label_groups</code></td><td>Chỉ Administrator (hoặc <code>label_manage</code>). <code>{ "name": "Khách VIP", "user_ids": [7, 9] }</code>. <code>user_ids</code> không thuộc workspace bị bỏ qua. Trùng tên (không phân biệt hoa thường) → <code>422</code>.</td></tr>
+                <tr><td>Sửa nhóm nhãn</td><td><span class="badge badge-patch">PATCH</span> <code>/api/v1/accounts/{accountId}/label_groups/{id}</code></td><td>Chỉ Administrator (hoặc <code>label_manage</code>). <code>{ "name"?: "...", "user_ids"?: [7] }</code>. <code>user_ids</code> <strong>thay thế toàn bộ</strong> danh sách thành viên.</td></tr>
+                <tr><td>Xóa nhóm nhãn</td><td><span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/label_groups/{id}?move_to={groupId|default}</code></td><td>Chỉ Administrator (hoặc <code>label_manage</code>). Bắt buộc <code>move_to</code> khi nhóm còn nhãn (chuyển sang nhóm khác hoặc <code>default</code>), thiếu → <code>422</code>. Vì <code>title</code> duy nhất trong workspace nên chuyển không bao giờ bị trùng.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">JSON — GET label_groups</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre><code>[
+  {
+    "id": 2,
+    "name": "Khách VIP",
+    "position": 1,
+    "labels_count": 4,
+    "members": [
+      { "id": 7, "name": "Nguyễn Văn A", "avatar_url": "https://.../avatar.png" }
+    ]
+  }
+]</code></pre>
           </div>
         </div>
 
         <div id="sec-group-ef" data-searchable data-filter-item="api-groups" data-filter-cat="gef">
           <h3>3.5 Nhóm E — Mẫu Tin nhắn Nhanh (Canned Responses)</h3>
-          <p><span class="badge badge-get">GET</span> <span class="badge badge-post">POST</span> <span class="badge badge-patch">PATCH</span> <span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/canned_responses/{id?}</code> — Body: <code>{ "short_code": "chao_khach", "content": "..." }</code>.</p>
+          <p><span class="badge badge-get">GET</span> <span class="badge badge-post">POST</span> <span class="badge badge-patch">PATCH</span> <span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/canned_responses/{id?}</code> — Body: <code>{ "short_code": "chao_khach", "content": "...", "canned_response_group_id": 3 }</code>. <code>canned_response_group_id</code> tùy chọn; bỏ trống / <code>null</code> = nhóm <strong>Mặc định</strong>.</p>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">JSON — GET canned_responses (mảng)</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre><code>[
+  {
+    "id": 21,
+    "short_code": "chao_khach",
+    "content": "Xin chào anh/chị...",
+    "account_id": 1,
+    "canned_response_group_id": 3,
+    "canned_response_group_name": "CSKH",
+    "created_by_id": 7,
+    "created_by_name": "Nguyễn Văn A"
+  },
+  {
+    "id": 22,
+    "short_code": "cam_on",
+    "content": "Cảm ơn anh/chị đã liên hệ.",
+    "account_id": 1,
+    "canned_response_group_id": null,
+    "canned_response_group_name": null,
+    "created_by_id": null,
+    "created_by_name": null
+  }
+]</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Trường mới</th><th>Ý nghĩa</th></tr></thead>
+              <tbody>
+                <tr><td><code>canned_response_group_id</code></td><td>ID nhóm mẫu chứa mẫu này; <code>null</code> = nhóm <strong>Mặc định</strong>. Nhận cả khi tạo (<code>POST</code>) và cập nhật (<code>PATCH</code>).</td></tr>
+                <tr><td><code>canned_response_group_name</code></td><td>Tên nhóm mẫu (<code>null</code> khi thuộc Mặc định). Chỉ đọc.</td></tr>
+                <tr><td><code>created_by_id</code></td><td>ID người tạo mẫu (<code>null</code> với mẫu cũ chưa ghi nhận người tạo). Chỉ đọc.</td></tr>
+                <tr><td><code>created_by_name</code></td><td>Tên người tạo mẫu. Chỉ đọc.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>Kết quả <code>GET</code> theo người gọi:</strong> token <strong>Administrator</strong> → toàn bộ mẫu của workspace; token <strong>Nhân viên (agent)</strong> → mẫu <strong>Mặc định</strong> + mẫu của các nhóm mà nhân viên đó là thành viên. Response vẫn là mảng JSON.</li>
+            <li><strong>Phân quyền ghi:</strong> token nhân viên phải thuộc ít nhất một nhóm mẫu mới tạo được mẫu; nhân viên chỉ tạo / sửa / xóa mẫu <strong>trong nhóm của mình</strong>. Mẫu <strong>Mặc định</strong> chỉ Administrator được sửa / xóa. Bị từ chối → HTTP <code>401</code>.</li>
+            <li><strong>Quy tắc mã tắt (<code>short_code</code>):</strong> duy nhất trong cùng một nhóm; mã của một nhóm không được trùng mã trong nhóm Mặc định; các nhóm khác nhau được phép dùng chung mã. Trùng → HTTP <code>422</code> <code>{ "message": "...", "attributes": ["short_code"] }</code>.</li>
+          </ul>
+
+          <h4>Nhóm mẫu (Canned Response Groups)</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nghiệp vụ</th><th>Method &amp; Endpoint</th><th>Body (JSON) / Quy tắc</th></tr></thead>
+              <tbody>
+                <tr><td>Danh sách nhóm mẫu</td><td><span class="badge badge-get">GET</span> <code>/api/v1/accounts/{accountId}/canned_response_groups</code></td><td>Administrator → tất cả nhóm; Nhân viên → chỉ nhóm của mình. Trả về mảng <code>{ id, name, position, canned_responses_count, members: [{ id, name, avatar_url }] }</code>.</td></tr>
+                <tr><td>Tạo nhóm mẫu</td><td><span class="badge badge-post">POST</span> <code>/api/v1/accounts/{accountId}/canned_response_groups</code></td><td>Chỉ Administrator. <code>{ "name": "CSKH", "user_ids": [7, 9] }</code>. <code>user_ids</code> không thuộc workspace bị bỏ qua.</td></tr>
+                <tr><td>Sửa nhóm mẫu</td><td><span class="badge badge-patch">PATCH</span> <code>/api/v1/accounts/{accountId}/canned_response_groups/{id}</code></td><td>Chỉ Administrator. <code>{ "name"?: "...", "user_ids"?: [7] }</code>. <code>user_ids</code> <strong>thay thế toàn bộ</strong> danh sách thành viên; id không thuộc workspace bị bỏ qua.</td></tr>
+                <tr><td>Xóa nhóm mẫu</td><td><span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/canned_response_groups/{id}?move_to={groupId|default}</code></td><td>Chỉ Administrator. Bắt buộc <code>move_to</code> khi nhóm còn mẫu (chuyển sang nhóm khác hoặc <code>default</code>), thiếu → <code>422</code>. Nếu chuyển mà trùng mã tắt ở nhóm đích → <code>422</code> và <strong>không mẫu nào bị chuyển</strong>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">JSON — GET canned_response_groups</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre><code>[
+  {
+    "id": 3,
+    "name": "CSKH",
+    "position": 1,
+    "canned_responses_count": 12,
+    "members": [
+      { "id": 7, "name": "Nguyễn Văn A", "avatar_url": "https://.../avatar.png" }
+    ]
+  }
+]</code></pre>
+          </div>
 
           <h3>3.6 Nhóm F — Trường Tùy chỉnh (Custom Attribute Definitions)</h3>
           <p><span class="badge badge-get">GET</span> (kèm query <code>?attribute_model=0|1|2</code>) · <span class="badge badge-post">POST</span> · <span class="badge badge-patch">PATCH</span> · <span class="badge badge-delete">DELETE</span> <code>/api/v1/accounts/{accountId}/custom_attribute_definitions/{id?}</code></p>
