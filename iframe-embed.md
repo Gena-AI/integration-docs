@@ -1,8 +1,8 @@
 # 🖼️ Đặc tả Kỹ thuật: Nhúng xINBOX Iframe & Giao thức `postMessage` Hai chiều
 
 > **Dành cho:** Đội ngũ phát triển Web Application, Portal nội bộ & Nền tảng Đối tác tích hợp bên thứ ba.  
-> **Phiên bản:** `v1.3.0`  
-> **Ngày cập nhật gần nhất:** `2026-11-22`  
+> **Phiên bản:** `v1.4.0`  
+> **Ngày cập nhật gần nhất:** `2026-12-14`  
 > **Mục tiêu:** Chuẩn hóa toàn bộ kiến trúc nhúng ứng dụng **xINBOX** qua `<iframe>`, cơ chế bảo mật whitelist origin & subdomain tự động, vòng đời xác thực SSO không gián đoạn, hàng đợi chống race condition và hợp đồng `window.postMessage` hai chiều.
 
 ---
@@ -11,6 +11,7 @@
 
 | Phiên bản | Ngày | Phân loại | Tóm tắt nội dung thay đổi |
 | :--- | :--- | :--- | :--- |
+| **v1.4.0** | `2026-12-14` | <span class="badge-new">NEW</span> | • **Dark Mode & Theme Sync:** Hỗ trợ `theme` (`light`/`dark`/`toggle`, `darkMode`/`isDark`) qua URL query & `OMNICHANNEL_INIT_AUTH`; nhận `OMNICHANNEL_THEME_CHANGE` (`SET_THEME`), `OMNICHANNEL_TOGGLE_THEME` (`TOGGLE_THEME`), và phát `OMNICHANNEL_THEME_CHANGED`. ([Xem 3.1](#31-chiều-host-app--xinbox-iframe), [3.2](#32-chiều-xinbox-iframe--host-app))<br>• **Tạo Deal / Công việc ra Host:** Cờ `externalCreateDeal` (mặc định `false`) bật nút **"Tạo Deal / Công việc"** phát `OMNICHANNEL_CREATE_DEAL` kèm `contact` (`company`, `additional_attributes`, `custom_attributes`) & `inbox`.<br>• **Nút Đóng Iframe:** Cờ `showCloseButton` (mặc định `false`) bật nút `×` cạnh nút Phóng to phát `OMNICHANNEL_CLOSE`. |
 | **v1.3.0** | `2026-11-22` | <span class="badge-new">NEW</span> | • **Sửa ảnh & Chụp màn hình hai chiều:** Cờ `externalEditImage`, xINBOX phát `OMNICHANNEL_EDIT_SCREENSHOT` (legacy `viewListImage` với `AllowEdit: true`), Host phản hồi `OMNICHANNEL_SCREENSHOT_EDITED` (legacy `editImage`) kèm guard kiểm tra `conversationId`. ([Xem 4.6](#46-tùy-chọn-externaleditimage--luồng-chỉnh-sửa-ảnh--chụp-màn-hình-hai-chiều), [3.2](#32-chiều-xinbox-iframe--host-app))<br>• **Đồng bộ Hội thoại Active:** Event `OMNICHANNEL_CONVERSATION_CHANGED` báo khi đổi phòng chat hoặc về rỗng (`conversationId`, `accountId`, `contact`). ([Xem 3.2](#32-chiều-xinbox-iframe--host-app)) |
 | **v1.2.0** | `2026-11-12` | <span class="badge-update">UPDATED</span> | • **Whitelist Origin & Wildcards:** Thêm `gnh.edu.vn`, `bke.app` và duyệt tự động mọi subdomain `*.gnh.edu.vn`, `*.bke.app` qua HTTPS chống giả mạo URL. ([Xem 1.2](#12-điều-kiện-tiên-quyết-về-origin--whitelist-bảo-mật)) |
 | **v1.1.0** | `2026-11-11` | <span class="badge-new">NEW</span> | • **Co-branding & Auth tức thì:** `brandName` động (tự ẩn `|` nếu rỗng), mở Auth modal ngay khi không có token bỏ delay 3s. ([Xem 2.2](#22-ba-trạng-thái-khởi-tạo-khi-mở--chuyển-workspace), [3.1](#31-chiều-host-app--xinbox-iframe))<br>• **3 Embed Flags ban đầu:** `externalViewImage`, `externalContact`, `showToggleSize` trong `OMNICHANNEL_INIT_AUTH`. ([Xem 3.1](#31-chiều-host-app--xinbox-iframe), [4.5](#45-tùy-chọn-externalviewimage--externalcontact-updated-2026-11-11))<br>• **Event Tương tác Mới:** Bổ sung `OMNICHANNEL_VIEW_CONTACT` và chuẩn hóa `OMNICHANNEL_VIEW_IMAGE` (song song legacy `viewListImage`). ([Xem 3.2](#32-chiều-xinbox-iframe--host-app)) |
@@ -173,14 +174,15 @@ Hệ thống tích hợp lấy bản ghi **User Mapping** của người dùng h
 
 | Event `type` | Cấu trúc `payload` | Mục đích & Hành vi phía xINBOX Iframe |
 | :--- | :--- | :--- |
-| `OMNICHANNEL_INIT_AUTH` `[Updated: 2026-11-22]` | `{ token?, pubsubToken?, userId?, workspaceId?, deletedUserId?, brandName?, externalViewImage?, externalEditImage?, externalContact?, showToggleSize? }` | Bơm Access Token tự động đăng nhập hoặc cấu hình Co-branding `brandName` & 4 cờ UI (kể cả khi chưa có `token`). Nếu có `token`: Iframe xác thực và trả `OMNICHANNEL_AUTH_COMPLETE`. Nếu không có `token`: Iframe tắt loading ngay và mở form đăng nhập. |
+| `OMNICHANNEL_INIT_AUTH` `[Updated: 2026-12-14]` | `{ token?, pubsubToken?, userId?, workspaceId?, deletedUserId?, brandName?, theme?, darkMode?, isDark?, externalViewImage?, externalEditImage?, externalContact?, externalCreateDeal?, showToggleSize?, showCloseButton? }` | Bơm Access Token tự động đăng nhập hoặc cấu hình Co-branding `brandName` & 4 cờ UI (kể cả khi chưa có `token`). Nếu có `token`: Iframe xác thực và trả `OMNICHANNEL_AUTH_COMPLETE`. Nếu không có `token`: Iframe tắt loading ngay và mở form đăng nhập. |
 | `OMNICHANNEL_LOGOUT` | `{}` | Ép đăng xuất phiên hiện tại, ngắt WebSocket realtime và hiển thị form đăng nhập. |
 | `OMNICHANNEL_SWITCH_WORKSPACE` | `{ accountId }` *(hoặc số nguyên)* | Chuyển tài khoản/workspace xINBOX active sang `accountId` *(tự chờ tối đa 6s nếu đang trong quá trình auth)*. |
 | `OMNICHANNEL_OPEN_CONVERSATION` | `{ conversationId, accountId? }` | Mở trực tiếp phòng chat `conversationId`. Nếu có truyền kèm `accountId`, Iframe tự chuyển workspace trước rồi mới mở hội thoại. |
-| `OMNICHANNEL_OPEN_NEW_CONVERSATION` | `{ contact?, accountId? }` | Mở Modal soạn hội thoại mới kèm thông tin khách hàng `contact` điền sẵn. |
 | `OMNICHANNEL_CONTACT_DELETED` | `{ contactId, accountId? }` | Đồng bộ khi CRM Host xóa contact: Iframe tự động lọc bỏ hội thoại khỏi danh sách, đóng panel chi tiết nếu đang mở và làm mới dữ liệu. |
 | `OMNICHANNEL_SIZE_CHANGED` | `{ size: string, isFull: boolean }` | Đồng bộ trạng thái kích thước khung nhúng (kích thước thường vs `FULL`) để nút phóng to/thu nhỏ trên Header Iframe đảo icon tương ứng. |
 | `OMNICHANNEL_LANG_CHANGE` | `{ lang: "vi" \| "en" }` *(hoặc `locale`)* | Đồng bộ ngôn ngữ hiển thị trong Iframe theo cài đặt của Host App. |
+| `OMNICHANNEL_THEME_CHANGE` <span class="badge-new">NEW · 2026-12-14</span> | `{ theme: "light" | "dark" | "toggle" }` *(hoặc `darkMode` / `isDark`)* | Đặt/chuyển giao diện Sáng/Tối trong Iframe theo Host App (alias `SET_THEME`). |
+| `OMNICHANNEL_TOGGLE_THEME` <span class="badge-new">NEW · 2026-12-14</span> | `{}` hoặc `{ theme?, darkMode?, isDark? }` | Đảo trạng thái Light ↔ Dark (hoặc đặt theme cụ thể nếu truyền kèm, alias `TOGGLE_THEME`). |
 
 ---
 
@@ -201,6 +203,9 @@ Hệ thống tích hợp lấy bản ghi **User Mapping** của người dùng h
 | `OMNICHANNEL_EDIT_SCREENSHOT` <span class="badge-new">NEW · 2026-11-22</span> | `{ requestId, conversationId, title, dataUrl, allowSendToChat: true }` | Khi bật `externalEditImage: true`: Người dùng chụp màn hình hoặc bấm sửa ảnh đính kèm → xINBOX ủy quyền mở công cụ vẽ/chỉnh sửa ảnh trên Host. *(Legacy WorkDone nhận `viewListImage` với `AllowEdit: true`, `CallBackEdit: "editImage"`, `AutoOpenEdit: true`)*. |
 
 ---
+| `OMNICHANNEL_THEME_CHANGED` <span class="badge-new">NEW · 2026-12-14</span> | `{ theme: "light" | "dark", source: "user" | "host" }` | Phát khi giao diện thay đổi (từ người dùng bấm nút trong Iframe hoặc đồng bộ từ Host). |
+| `OMNICHANNEL_CREATE_DEAL` <span class="badge-new">NEW · 2026-12-14</span> | `{ accountId, conversationId, contact, inbox? }` | Khi bật `externalCreateDeal: true`: User bấm **"Tạo Deal / Công việc"** → Host nhận thông tin `contact` (kèm `company`, `company_id`, `company_name`, `additional_attributes`, `custom_attributes`) để mở form tạo Deal/Task. |
+| `OMNICHANNEL_CLOSE` <span class="badge-new">NEW · 2026-12-14</span> | `{}` | Khi bật `showCloseButton: true`: User bấm nút đóng `×` cạnh nút Phóng to trên Header → Host ẩn/đóng khung Iframe. |
 
 ### 3.3 Giải thích Chi tiết Ý nghĩa từng Tham số Quan trọng
 
@@ -212,7 +217,7 @@ Hệ thống tích hợp lấy bản ghi **User Mapping** của người dùng h
 | `workspaceId` & `deletedUserId` | Host ➔ Iframe | Ngữ cảnh của Host App; Iframe chỉ lưu tạm để gửi trả lại khi Hủy liên kết (`OMNICHANNEL_DELETE_MAPPING`). Không bắt buộc với hệ thống đơn tổ chức. |
 | `accountId` | Host ⇄ Iframe | ID Account/Workspace bên **xINBOX** (hoàn toàn khác với `workspaceId` của Host App). |
 | `conversationId` | Host ➔ Iframe | ID cuộc hội thoại cần điều hướng mở trực tiếp khi nạp Iframe. |
-| `contact` | Host ⇄ Iframe | Dùng để điền sẵn thông tin khách hàng trong `OMNICHANNEL_OPEN_NEW_CONVERSATION` hoặc chuyển ngữ cảnh trong `OMNICHANNEL_VIEW_CONTACT`. |
+| `contact` | Iframe ➔ Host | Ngữ cảnh liên hệ gửi kèm trong `OMNICHANNEL_VIEW_CONTACT` và `OMNICHANNEL_CREATE_DEAL` (gồm `id`, `name`, `email`, `phone_number`, `avatar_url`, `company`, `company_id`, `company_name`, `additional_attributes`, `custom_attributes`). |
 | `brandName` `[Updated: 2026-11-11]` | Host ➔ Iframe | **Tên thương hiệu đối tác** (chuỗi ký tự, VD: `"WorkDone"`, `"GNH"`, `"BKE"`).<br>• Khi có giá trị: Auth Modal hiển thị Co-branding `xINBOX \| <brandName>` và câu chào/bảo mật có tên đối tác.<br>• Khi không truyền (hoặc rỗng): **Ẩn hoàn toàn vạch `\|` và tên brand**, chỉ hiện logo xINBOX căn giữa.<br>• Giữ nguyên trong Iframe kể cả khi logout/đổi tài khoản khác. |
 | `externalViewImage` `[New: 2026-11-11]` | Host ➔ Iframe | **Boolean (mặc định `false`)**.<br>• `true`: Khi bấm ảnh trong tin nhắn chat/attachments/email, Iframe phát `OMNICHANNEL_VIEW_IMAGE` để Host mở Lightbox toàn màn hình.<br>• `false`: Iframe tự mở popup preview ảnh nội bộ. |
 | `externalEditImage` `[New: 2026-11-22]` | Host ➔ Iframe | **Boolean (mặc định `false`)**.<br>• `true`: Khi chụp ảnh màn hình hoặc sửa ảnh đính kèm, xINBOX ủy quyền cho Host mở công cụ vẽ/chỉnh sửa ảnh qua event `OMNICHANNEL_EDIT_SCREENSHOT` (và legacy `viewListImage` với `AllowEdit: true`).<br>• `false`: Dùng trình vẽ/sửa ảnh nội bộ của xINBOX. |
@@ -223,6 +228,9 @@ Hệ thống tích hợp lấy bản ghi **User Mapping** của người dùng h
 | `showToggleSize` `[New: 2026-11-22]` | Host ➔ Iframe | **Boolean (mặc định `false`)**.<br>• `true`: Hiển thị nút Phóng to / Thu nhỏ ở góc phải Header Iframe.<br>• `false`: Ẩn nút này khi Host nhúng theo kích thước cố định hoặc toàn trang. |
 | `size` / `isFull` | Host ⇄ Iframe | Đồng bộ trạng thái mở rộng (`FULL`) hoặc kích thước thường giữa khung chứa ngoài và icon trên Iframe. |
 | `images`, `index` `[New: 2026-11-22]` | Iframe ➔ Host | Danh sách ảnh chuẩn hóa `{ title, url, thumbUrl? }` và chỉ số `index` (0-based) truyền trong sự kiện `OMNICHANNEL_VIEW_IMAGE`. |
+| `theme` / `darkMode` / `isDark` `[New: 2026-12-14]` | Host ➔ Iframe | Chuỗi `"light" | "dark" | "toggle"` hoặc boolean (`true` = `"dark"`, `false` = `"light"`). Hỗ trợ truyền qua URL query (`?theme=dark`) hoặc trong `OMNICHANNEL_INIT_AUTH` / `OMNICHANNEL_THEME_CHANGE`. |
+| `externalCreateDeal` `[New: 2026-12-14]` | Host ➔ Iframe | **Boolean (mặc định `false`)**. `true`: Hiện nút **"Tạo Deal / Công việc"** ở Header hội thoại, menu `...` và thẻ Liên hệ để phát `OMNICHANNEL_CREATE_DEAL`. |
+| `showCloseButton` `[New: 2026-12-14]` | Host ➔ Iframe | **Boolean (mặc định `false`)**. `true`: Hiện nút đóng `×` cạnh nút Phóng to trên Header Iframe để phát `OMNICHANNEL_CLOSE`. |
 
 ---
 
@@ -286,6 +294,13 @@ Do `<iframe>` tải bất đồng bộ qua mạng, Host App không thể gửi n
   * Tùy chọn độc lập hoàn toàn với panel nội bộ.
   * `true`: Menu 3 chấm (`...`) ở góc trên hội thoại hiển thị thêm mục **"Xem thông tin liên hệ"** trên mọi kích thước màn hình. Khi người dùng click, Iframe phát sự kiện `OMNICHANNEL_VIEW_CONTACT` mang theo `contactId`, `accountId`, `conversationId` để Host App chủ động mở trang hồ sơ CRM chuyên sâu bên phía Host.
   * `false`: Ẩn mục này; nút **"Thông tin hội thoại"** vẫn mở panel nội bộ của xINBOX bình thường.
+
+
+### 4.6 Tùy chọn `externalCreateDeal`, `showCloseButton` & Đồng bộ Dark Mode `[New: 2026-12-14]`
+
+* **`externalCreateDeal` (mặc định `false`):** Khi bật `true` và đang mở hội thoại có liên hệ hợp lệ, Iframe hiển thị nút **"Tạo Deal / Công việc"** (ở Header desktop `xl`, menu `...` và thẻ Thông tin liên hệ) để phát `OMNICHANNEL_CREATE_DEAL` ra Host.
+* **`showCloseButton` (mặc định `false`):** Khi bật `true`, Header Iframe hiển thị thêm nút `×` cạnh nút Phóng to; click sẽ phát `OMNICHANNEL_CLOSE` (`{}`) để Host đóng/ẩn khung Iframe.
+* **Đồng bộ Dark Mode (`theme`):** Hỗ trợ truyền `?theme=dark` qua URL hoặc `OMNICHANNEL_INIT_AUTH` / `OMNICHANNEL_THEME_CHANGE` / `OMNICHANNEL_TOGGLE_THEME`. Mọi thay đổi giao diện đều phát ngược `OMNICHANNEL_THEME_CHANGED` (`{ theme, source }`) để Host đồng bộ.
 
 ---
 
